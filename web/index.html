@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longtail</title>
+<meta name="description" content="Forecasting a Steam game's first year from its first week, scored against the industry's rule of thumb. Pre-registered, with a live public record.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --model: #2a78d6; --rule: #eb6834; --formula: #1baf7a; --neutral: #b4b2a9;
+  --ramp-1: #86b6ef; --ramp-2: #2a78d6; --ramp-3: #104281; --good: #006300;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --model: #3987e5; --rule: #d95926; --formula: #199e70; --neutral: #5f5e5a;
+    --ramp-1: #184f95; --ramp-2: #3987e5; --ramp-3: #9ec5f4; --good: #0ca30c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --model: #3987e5; --rule: #d95926; --formula: #199e70; --neutral: #5f5e5a;
+  --ramp-1: #184f95; --ramp-2: #3987e5; --ramp-3: #9ec5f4; --good: #0ca30c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 16px 64px; }
+h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; margin: 48px 0 6px; }
+p { margin: 0 0 14px; color: var(--ink-2); max-width: 68ch; }
+.lede { font-size: 1.12rem; color: var(--ink); }
+a { color: var(--model); }
+.links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 18px 0 0; font-size: 0.95rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 28px 0 8px; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; }
+.tile .k { font-size: 0.85rem; color: var(--ink-2); }
+.tile .v { font-size: 2rem; font-weight: 650; line-height: 1.2; margin-top: 4px; }
+.tile .s { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+.tile.hl { border-color: var(--model); }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 18px 18px 10px; margin: 16px 0; }
+.card h3 { font-size: 1rem; margin: 0 0 2px; }
+.card .sub { font-size: 0.88rem; color: var(--muted); margin: 0 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: var(--ink-2); margin: 0 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink-2); }
+svg .val { fill: var(--ink); font-weight: 600; }
+svg .tick { fill: var(--muted); font-variant-numeric: tabular-nums; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.tag { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; color: var(--ink-2); border: 1px solid var(--ring); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--grid); }
+th { color: var(--muted); font-weight: 500; font-size: 0.82rem; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.bar { height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+.bar > div { height: 100%; background: var(--model); border-radius: 4px; }
+ul.plain { padding-left: 18px; color: var(--ink-2); max-width: 68ch; }
+ul.plain li { margin-bottom: 8px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; box-shadow: 0 4px 16px rgba(0,0,0,0.12); opacity: 0; transition: opacity 0.08s; max-width: 260px; z-index: 10; }
+footer { margin-top: 56px; font-size: 0.85rem; color: var(--muted); }
+details { margin-top: 8px; font-size: 0.9rem; color: var(--ink-2); }
+summary { cursor: pointer; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Longtail</h1>
+  <p class="lede">Every Steam launch is sized with a rule of thumb: <em>year one comes to two to five times week one</em>. We checked it against <span data-k="n"></span> games, and against a model that reads three things from launch week.</p>
+  <p>Demand is measured in Steam reviews, because Steam publishes no sales, and the industry's own rules are stated in reviews too. The test was <a href="https://github.com/Muhammad-Haris-3/Longtail/blob/main/PREREGISTRATION.md">pre-registered</a>: the pass mark, the data split and the error measure were committed to a public git history before any outcome was collected.</p>
+  <div class="links">
+    <a href="https://github.com/Muhammad-Haris-3/Longtail/blob/main/DECISION_MEMO.md">Decision memo (2 pages)</a>
+    <a href="https://github.com/Muhammad-Haris-3/Longtail/blob/main/FINDINGS.md">Findings</a>
+    <a href="https://github.com/Muhammad-Haris-3/Longtail/blob/main/results/test.json">Raw result</a>
+    <a href="https://github.com/Muhammad-Haris-3/Longtail">Code</a>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>The result</h2>
+  <p>The rule's centre is about right: the average game's first year comes to <strong data-k="b2"></strong> its first week. For individual games it is loose, and <span data-k="outside"></span>% fall outside "two to five" altogether.</p>
+  <div class="card">
+    <h3>Typical forecast miss, by method</h3>
+    <p class="sub"><span data-k="n"></span> games released January–September 2025, each with a finished first year. Lower is better. Lines show 95% intervals.</p>
+    <div id="c-methods"></div>
+  </div>
+  <p>The pre-registered bar was to beat the <strong>best simple formula</strong> by at least 10%, with an interval excluding zero. The model beat it by <strong data-k="rr"></strong>%. Beating the rule of thumb alone would have been the easier, weaker claim.</p>
+
+  <div class="card">
+    <h3>Better at every launch size</h3>
+    <p class="sub">Typical miss, split by how many reviews a game got in week one.</p>
+    <div class="legend"><span><i style="background:var(--rule)"></i>Industry rule</span><span><i style="background:var(--formula)"></i>Best simple formula</span><span><i style="background:var(--model)"></i>Model</span></div>
+    <div id="c-bands"></div>
+  </div>
+
+  <h2>What the model reads <span class="tag">EXPLORATORY</span></h2>
+  <p>Beyond launch-week size, two signals carry nearly all of the gain. Both have plain readings. They describe launches that grow; they are not levers that make a launch grow.</p>
+  <div class="panels" id="c-signals"></div>
+  <p style="font-size:0.88rem;color:var(--muted)">Median year one as a multiple of week one, by thirds of each signal. Measured on the 2024 tuning set, not the test, and not pre-registered. The dashed line marks the 2.65× average.</p>
+
+  <h2>The live record</h2>
+  <p>A backtest can only say the model <em>should</em> work. Since 1 October 2026, every Monday, last week's launches are forecast before their outcomes exist, committed to an <a href="https://github.com/Muhammad-Haris-3/Longtail/blob/main/register/forecasts.tsv">append-only register</a>, and graded at 30, 90 and 365 days. No live accuracy figure appears here until <span data-k="floor"></span> forecasts have a 90-day grade; that rule was fixed in advance.</p>
+  <div class="tiles" id="live-tiles"></div>
+  <div class="card">
+    <h3>Latest forecasts: the biggest launches</h3>
+    <p class="sub">Run of <span data-k="latest"></span>. Reviews expected by the end of year one.</p>
+    <div class="scroll"><table id="t-live"><thead><tr><th>Game</th><th>Released</th><th class="n">Week one</th><th class="n">Rule says</th><th class="n">Model says</th></tr></thead><tbody></tbody></table></div>
+  </div>
+
+  <h2>What it does not say</h2>
+  <ul class="plain">
+    <li><strong>It is not sales.</strong> Reviews track sales loosely; a studio's own review-to-sales ratio is still needed.</li>
+    <li><strong>It covers about a third of launches.</strong> Games with fewer than 10 week-one reviews, about 7 in 10 releases, are too small to forecast this way.</li>
+    <li><strong>It does not make year one predictable.</strong> A typical miss of <span data-k="mmiss"></span>% is better than <span data-k="rmiss"></span>%, and it is still large.</li>
+    <li><strong>Its uncertainty ranges are too narrow.</strong> The 80% intervals held <span data-k="pi"></span>% of outcomes, and they are not shown on live forecasts until that is fixed.</li>
+  </ul>
+
+  <footer>
+    Built by Muhammad Haris Khokhar. Test opened once, at commit <code data-k="commit"></code> on <span data-k="opened"></span>.
+    <details><summary>How "typical miss" is computed</summary><p>For each game, the error is the absolute difference between the logarithms of the forecast and the actual count, so being 2× too high and 2× too low count the same. The mean of that, converted back (e<sup>error</sup> − 1), is the typical miss: 46% means the typical forecast was off by a factor of about 1.46 in one direction or the other.</p></details>
+  </footer>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const tip = document.getElementById('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(e); }
+function moveTip(e) {
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+}
+function hideTip() { tip.style.opacity = 0; }
+function el(tag, attrs, parent) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function hover(node, html) {
+  node.addEventListener('pointerenter', e => showTip(e, html));
+  node.addEventListener('pointermove', moveTip);
+  node.addEventListener('pointerleave', hideTip);
+}
+const fmt = n => n.toLocaleString('en-US');
+const SHORT = { B1: 'Industry rule', B2: 'Calibrated ratio', B3: 'Simple formula', M: 'Model' };
+const COLOR = { B1: 'var(--rule)', B2: 'var(--neutral)', B3: 'var(--formula)', M: 'var(--model)' };
+
+function methodsChart(box, methods) {
+  const W = Math.max(box.clientWidth, 300), narrow = W < 560, rowH = 46, left = narrow ? 112 : 210, right = 44, top = 8, H = top + rowH * methods.length + 28;
+  const max = 70, x = v => left + (W - left - right) * v / max;
+  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Typical forecast miss by method' }, box);
+  for (let t = 0; t <= max; t += narrow ? 20 : 10) {
+    el('line', { x1: x(t), x2: x(t), y1: top, y2: H - 24, stroke: 'var(--grid)', 'stroke-width': 1 }, s);
+    el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle', class: 'tick' }, s).textContent = t + '%';
+  }
+  el('line', { x1: x(0), x2: x(0), y1: top, y2: H - 24, stroke: 'var(--axis)', 'stroke-width': 1 }, s);
+  methods.forEach((m, i) => {
+    const y = top + i * rowH + rowH / 2;
+    el('text', { x: left - 12, y: y + 4, 'text-anchor': 'end', class: m.key === 'M' ? 'val' : '' }, s).textContent = narrow ? m.short : m.name;
+    const g = el('g', {}, s);
+    el('rect', { x: x(0), y: y - 9, width: x(m.miss) - x(0), height: 18, rx: 4, fill: COLOR[m.key] }, g);
+    el('line', { x1: x(m.lo), x2: x(m.hi), y1: y, y2: y, stroke: 'var(--ink)', 'stroke-width': 2, opacity: 0.55 }, g);
+    el('text', { x: x(m.hi) + 8, y: y + 4, class: 'val' }, s).textContent = m.miss.toFixed(0) + '%';
+    el('rect', { x: 0, y: y - rowH / 2, width: W, height: rowH, fill: 'transparent' }, g);
+    hover(g, `<strong>${m.name}</strong><br>Typical miss ${m.miss}%<br>95% interval ${m.lo}–${m.hi}%`);
+  });
+}
+
+function bandsChart(box, bands) {
+  const W = Math.max(box.clientWidth, 300), narrow = W < 560, rowH = 44, left = narrow ? 92 : 150, right = 22, top = 22, H = top + rowH * bands.length + 26;
+  const lo = 40, hi = 66, x = v => left + (W - left - right) * (v - lo) / (hi - lo);
+  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Typical miss by week-one size band' }, box);
+  for (let t = lo; t <= hi; t += narrow ? 10 : 5) {
+    el('line', { x1: x(t), x2: x(t), y1: top - 10, y2: H - 22, stroke: 'var(--grid)', 'stroke-width': 1 }, s);
+    el('text', { x: x(t), y: H - 6, 'text-anchor': 'middle', class: 'tick' }, s).textContent = t + '%';
+  }
+  const series = [['B1', 'Industry rule'], ['B3', 'Best simple formula'], ['M', 'Model']];
+  bands.forEach((b, i) => {
+    const y = top + i * rowH + rowH / 2;
+    el('text', { x: left - 14, y: y + 4, 'text-anchor': 'end' }, s).textContent = narrow ? b.band : b.band + ' reviews';
+    const vals = series.map(([k]) => b[k]);
+    el('line', { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: y, y2: y, stroke: 'var(--axis)', 'stroke-width': 2 }, s);
+    series.forEach(([k, name]) => {
+      const g = el('g', {}, s);
+      el('circle', { cx: x(b[k]), cy: y, r: 7, fill: COLOR[k], stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+      el('circle', { cx: x(b[k]), cy: y, r: 14, fill: 'transparent' }, g);
+      hover(g, `<strong>${b.band} week-one reviews</strong><br>${name}: ${b[k]}%`);
+      if (i === 0 && (k === 'M' || k === 'B1'))
+        el('text', { x: x(b[k]), y: y - 13, 'text-anchor': 'middle', class: 'val' }, s).textContent = b[k].toFixed(0) + '%';
+    });
+  });
+}
+
+function signalPanel(box, sig) {
+  const card = document.createElement('div'); card.className = 'card'; box.appendChild(card);
+  card.innerHTML = `<h3>${sig.signal}</h3>`;
+  const W = Math.max(card.clientWidth - 36, 240), H = 190, left = 4, right = 4, top = 26, bottom = 40, max = 4;
+  const s = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': sig.signal }, card);
+  const bw = (W - left - right) / sig.groups.length, y = v => top + (H - top - bottom) * (1 - v / max);
+  const ramp = ['var(--ramp-1)', 'var(--ramp-2)', 'var(--ramp-3)'];
+  el('line', { x1: left, x2: W - right, y1: y(0), y2: y(0), stroke: 'var(--axis)', 'stroke-width': 1 }, s);
+  sig.groups.forEach(([label, v], i) => {
+    const cx = left + bw * i + bw / 2, g = el('g', {}, s);
+    el('rect', { x: cx - bw * 0.3, y: y(v), width: bw * 0.6, height: y(0) - y(v), rx: 4, fill: ramp[i] }, g);
+    el('rect', { x: cx - bw / 2, y: top, width: bw, height: H - top - bottom, fill: 'transparent' }, g);
+    el('text', { x: cx, y: y(v) - 8, 'text-anchor': 'middle', class: 'val' }, s).textContent = v.toFixed(1) + '×';
+    el('text', { x: cx, y: H - 18, 'text-anchor': 'middle' }, s).textContent = label;
+    hover(g, `<strong>${label}</strong><br>Median year one: ${v.toFixed(2)}× week one`);
+  });
+  el('line', { x1: left, x2: W - right, y1: y(2.65), y2: y(2.65), stroke: 'var(--ink-2)', 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.7 }, s);
+}
+
+function tiles(box, items) {
+  box.innerHTML = items.map(t => `<div class="tile${t.hl ? ' hl' : ''}"><div class="k">${t.k}</div><div class="v">${t.v}</div><div class="s">${t.s || ''}</div>${t.bar != null ? `<div class="bar"><div style="width:${t.bar}%"></div></div>` : ''}</div>`).join('');
+}
+
+fetch('data.json').then(r => r.json()).then(({ test, signals, live }) => {
+  const by = Object.fromEntries(test.methods.map(m => [m.key, m]));
+  const set = { n: fmt(test.n), b2: test.b2_ratio + '×', outside: (100 - test.share_in_band).toFixed(0), rr: test.relative_reduction,
+    floor: live.publish_floor, latest: live.latest_run || '—', mmiss: by.M.miss.toFixed(0), rmiss: by.B1.miss.toFixed(0),
+    pi: test.pi80, commit: test.commit, opened: test.opened_at };
+  document.querySelectorAll('[data-k]').forEach(n => n.textContent = set[n.dataset.k]);
+  tiles(document.getElementById('tiles'), [
+    { k: 'Industry rule, typical miss', v: by.B1.miss.toFixed(0) + '%', s: '"two to five times week one"' },
+    { k: 'Best simple formula', v: by.B3.miss.toFixed(0) + '%', s: 'the pre-registered bar' },
+    { k: 'Model, typical miss', v: by.M.miss.toFixed(0) + '%', s: `${test.relative_reduction}% below the formula; bar was 10%`, hl: true },
+  ]);
+  test.methods.forEach(m => m.short = SHORT[m.key]);
+  const draw = () => {
+    ['c-methods', 'c-bands', 'c-signals'].forEach(id => document.getElementById(id).innerHTML = '');
+    methodsChart(document.getElementById('c-methods'), test.methods);
+    bandsChart(document.getElementById('c-bands'), test.bands);
+    signals.forEach(sig => signalPanel(document.getElementById('c-signals'), sig));
+  };
+  draw();
+  let lastW = innerWidth, t;
+  addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(t); t = setTimeout(draw, 150); });
+  const d90 = live.graded['90'];
+  tiles(document.getElementById('live-tiles'), [
+    { k: 'Live forecasts committed', v: fmt(live.forecasts), s: `from ${fmt(live.launches_seen)} launches checked` },
+    { k: 'Graded at 30 days', v: fmt(live.graded['30']), s: 'first grades in late October 2026' },
+    { k: 'Graded at 90 days', v: `${fmt(d90)} / ${live.publish_floor}`, s: 'live accuracy is published at 300', bar: Math.min(100, d90 / live.publish_floor * 100) },
+  ]);
+  document.querySelector('#t-live tbody').innerHTML = live.latest.map(r =>
+    `<tr><td>${r.name.replace(/</g, '&lt;')}</td><td>${r.release}</td><td class="n">${fmt(r.w1)}</td><td class="n">${fmt(r.rule)}</td><td class="n"><strong>${fmt(r.model)}</strong></td></tr>`).join('');
+});
+</script>
+</body>
+</html>

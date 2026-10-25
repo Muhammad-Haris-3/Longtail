@@ -1,0 +1,6 @@
+{
+  "buildCommand": "python3 web/build.py",
+  "outputDirectory": "_site",
+  "installCommand": "",
+  "framework": null
+}

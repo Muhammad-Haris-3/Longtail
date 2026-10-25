@@ -3,3 +3,4 @@ __pycache__/
 data/backtest/
 data/backtest.bak*/
 data/gh*/
+_site/
