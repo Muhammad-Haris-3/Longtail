@@ -20,6 +20,16 @@ publishes each live forecast **before the outcome exists**.
 
 ---
 
+## Power BI dashboard
+
+The industry rule of thumb (year-one reviews are 2-5x week one) scored on 3,889 Steam games released
+in 2025, built from [`powerbi/prepare.py`](powerbi/prepare.py) on the same test set as the backtest.
+The rule's centre is right (median 2.7x), but only 58.6% of games land inside the band, and the model
+that reads week one cuts the typical error from 59.1% to 46.2%. Open
+[`powerbi/Longtail Dashboard.pbix`](powerbi/) in the free Power BI Desktop to explore it.
+
+![Longtail dashboard](powerbi/longtail-dashboard.png)
+
 ## The question
 
 A studio, publisher or investor looking at a game's launch week wants to know

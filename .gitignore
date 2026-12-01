@@ -4,3 +4,5 @@ data/backtest/
 data/backtest.bak*/
 data/gh*/
 _site/
+powerbi/data/
+powerbi/*.pdf
