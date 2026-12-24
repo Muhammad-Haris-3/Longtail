@@ -153,3 +153,27 @@ in full.
 year-one outcome, and nothing from the test split. The test split is untouched
 by this amendment, and one launch in 3,163 cannot move the fitted baselines
 materially.
+
+### A2 — review counts move to Steam's new endpoint; five weeks missed (24 December 2026)
+
+**What changed:** live week-one counts, features and grades now come from
+`IUserReviewsService/GetAppReviews`. Steam retired
+`store.steampowered.com/appreviews`, which this project was built on, in late
+October 2026 and names this as its replacement, with the same filters.
+
+**What was lost:** no forecast was made between 19 October and 24 December.
+Every weekly run failed on its first review request, and the workflow hid the
+failure. Launches released from **13 October to 18 November 2026** are missing
+from the live record. They are past the 35-day catch-up in `live/run.py` and are
+not forecast late, because their day-30 outcome already exists. For launches
+released 19 to 24 November, caught by that window, day 30 has also passed or is
+passing; `observed_at` in the register shows which.
+
+**Is the new count the same count?** Checked on 13 launches already in the
+register: 8 match exactly and 5 are 1% to 3% lower. That is the direction
+deleted reviews push (FEASIBILITY §6), two months on, and none is higher. The
+new endpoint ignores the old parameter names without an error and returns
+all-time totals, so `count` now refuses a review dated outside the window.
+
+**What had been seen:** no grade, for any launch. The day-30 grades due since
+late October are taken after this amendment, and `graded_at` records how late.

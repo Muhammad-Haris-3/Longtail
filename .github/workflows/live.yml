@@ -22,9 +22,13 @@ jobs:
       # The pickled model was fitted with scikit-learn 1.9.0; a different version may not load it identically.
       - run: pip install numpy==2.4.2 scikit-learn==1.9.0
       # Rows are appended one at a time, so stopping early loses nothing; the next Monday picks up the rest.
-      - run: timeout 16200 python live/run.py forecast || true
-      - run: timeout 2400 python live/run.py grade || true
-      - run: |
+      # 124 is that timeout. Anything else fails the run: `|| true` here kept it green for nine weeks (2026-10-26 to
+      # 12-21) while Steam answered nothing and no forecast was made. What was appended is committed either way.
+      - run: timeout 16200 python live/run.py forecast || [ $? -eq 124 ]
+      - if: always()
+        run: timeout 2400 python live/run.py grade || [ $? -eq 124 ]
+      - if: always()
+        run: |
           git config user.name "longtail-bot"
           git config user.email "longtail-bot@users.noreply.github.com"
           git add register

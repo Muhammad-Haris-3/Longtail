@@ -9,10 +9,9 @@ the methods are fixed in a commit (PREREGISTRATION §5.1).
 """
 import datetime as dt, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "probe"))
-from m0 import DAY, REVIEWS, SEARCH, count, get, parse_date  # noqa: E402
+from m0 import DAY, SEARCH, count, get, parse_date, reviews_page  # noqa: E402
 
 LO, HI = dt.date(2024, 1, 1), dt.date(2025, 9, 29)
 FRAME, COUNTS, ELIG, REV = "frame/frame.tsv", "data/backtest/counts.tsv", "data/backtest/eligible.tsv", "data/backtest/reviews"
@@ -85,17 +84,14 @@ def counts():
 
 def fetch_week_one(appid, start):
     # Every review created in week one, with the fields PREREGISTRATION §4 admits (and timestamp_updated, to apply it).
-    # filter=all repeats page one on every cursor; filter=recent pages correctly (228/228 unique on a test app).
-    base = (REVIEWS.format(a=appid).replace("num_per_page=0", "num_per_page=100").replace("filter=all", "filter=recent")
-            + f"&start_date={start}&end_date={start + 7 * DAY - 1}&date_range_type=include")
     out, cursor = [], "*"
     while True:
-        j = get(base + "&cursor=" + quote(cursor, safe=""))
+        j = reviews_page(appid, start, start + 7 * DAY - 1, 100, cursor)
         out += [{"id": r["recommendationid"], "created": r["timestamp_created"], "updated": r["timestamp_updated"],
-                 "language": r["language"], "voted_up": r["voted_up"],
+                 "language": r["language"], "voted_up": r.get("voted_up", False),
                  "playtime_at_review": r["author"].get("playtime_at_review"),
-                 "author_num_reviews": r["author"].get("num_reviews")} for r in j["reviews"]]
-        if not j["reviews"] or j["cursor"] == cursor:
+                 "author_num_reviews": r["author"].get("num_reviews")} for r in j.get("reviews", [])]
+        if not j.get("reviews") or j["cursor"] == cursor:
             return list({r["id"]: r for r in out}.values())
         cursor = j["cursor"]
 

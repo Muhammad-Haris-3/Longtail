@@ -17,6 +17,8 @@ publishes each live forecast **before the outcome exists**.
 > **Live since 1 October 2026:** every Monday, last week's launches are
 > forecast before their outcomes exist and committed to an append-only
 > [register](register/forecasts.tsv), then graded at day 30, 90 and 365.
+> Launches from 13 October to 18 November are missing: Steam retired the review
+> endpoint and the weekly job failed unnoticed ([Amendment A2](PREREGISTRATION.md#9-amendments)).
 
 ---
 

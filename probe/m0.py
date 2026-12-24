@@ -6,7 +6,7 @@
 
 Nothing here is a result. It measures whether the question can be asked.
 """
-import datetime as dt, json, random, re, sys, time, urllib.request, urllib.error
+import datetime as dt, json, random, re, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 UA = {"User-Agent": "Longtail-M0 (research; github.com/Muhammad-Haris-3)"}
@@ -15,8 +15,10 @@ DAY = 86400
 PACE = 0.5  # date-filtered calls take ~4s server-side, so 2 workers stay near 0.5 calls/s
 SEARCH = ("https://store.steampowered.com/search/results/?query&start={s}&count=100"
           "&sort_by=Released_DESC&category1=998&infinite=1&cc=us&l=english")
-REVIEWS = ("https://store.steampowered.com/appreviews/{a}?json=1&language=all&purchase_type=all"
-           "&num_per_page=0&filter=all")
+# Steam retired store.steampowered.com/appreviews in late October 2026: every call now redirects to the store
+# front page. This is its documented replacement. It ignores the old parameter names without an error and
+# answers with all-time totals, so a wrong name here is a wrong count, not a failure.
+REVIEWS = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/?input_json="
 
 
 def get(url):
@@ -60,9 +62,19 @@ def enumerate_launches(start_offset=0, stop=dt.date(2023, 1, 1)):
             time.sleep(1)
 
 
+def reviews_page(appid, start=None, end=None, n=1, cursor="*"):
+    # purchase_type 1 = all purchases; filter 1 = most recent first, which pages correctly.
+    q = {"appid": int(appid), "languages": ["all"], "purchase_type": 1, "filter": 1, "num_per_page": n, "cursor": cursor}
+    if start is not None:
+        q |= {"date_range_start": start, "date_range_end": end}
+    return get(REVIEWS + urllib.parse.quote(json.dumps(q)))["response"]
+
+
 def count(appid, start, end):
-    u = REVIEWS.format(a=appid) + f"&start_date={start}&end_date={end}&date_range_type=include"
-    return get(u)["query_summary"]["total_reviews"]
+    r = reviews_page(appid, start, end)
+    if any(not start <= x["timestamp_created"] <= end for x in r.get("reviews", [])):
+        raise RuntimeError(f"{appid}: Steam ignored the date range")
+    return r["query_summary"].get("total_reviews", 0)
 
 
 def sample(n=600, seed=20260930, lo=dt.date(2024, 1, 1), hi=dt.date(2025, 6, 30)):
@@ -79,7 +91,7 @@ def sample(n=600, seed=20260930, lo=dt.date(2024, 1, 1), hi=dt.date(2025, 6, 30)
         appid, d = job
         t0 = int(dt.datetime.combine(dt.date.fromisoformat(d), dt.time(), dt.timezone.utc).timestamp())
         c = [count(appid, 1, t0 - 1)] + [count(appid, t0, t0 + k * DAY - 1) for k in (7, 30, 90, 365)]
-        total = get(REVIEWS.format(a=appid))["query_summary"]["total_reviews"]
+        total = reviews_page(appid)["query_summary"].get("total_reviews", 0)
         return [appid, d, *c, total]
 
     # Resumable, 2 workers: 6 in flight drew 429s after ~300 calls.
